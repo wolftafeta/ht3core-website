@@ -3,7 +3,6 @@
  "max": 100,
  "playing": 8,
  "queued": 3,
- "inRanked": 4,
  "tps": 19.9,
  "uptimeSeconds": 187000,
  "mcVersion": "1.21.11",
@@ -120,5 +119,5 @@
  ],
  "version": "1.21.11",
  "serverName": "HT3Core",
- "updatedAt": 1793658079446
+ "updatedAt": 1797588094663
 }

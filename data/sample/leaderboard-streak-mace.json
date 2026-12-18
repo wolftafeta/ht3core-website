@@ -3,7 +3,7 @@
   "pos": 1,
   "uuid": "MHF_Steve",
   "name": "Player_01",
-  "value": 29
+  "value": 27
  },
  {
   "pos": 2,
@@ -15,37 +15,37 @@
   "pos": 3,
   "uuid": "MHF_Steve",
   "name": "Player_03",
-  "value": 23
+  "value": 24
  },
  {
   "pos": 4,
   "uuid": "MHF_Alex",
   "name": "Player_04",
-  "value": 21
+  "value": 22
  },
  {
   "pos": 5,
   "uuid": "MHF_Steve",
   "name": "Player_05",
-  "value": 19
+  "value": 20
  },
  {
   "pos": 6,
   "uuid": "MHF_Alex",
   "name": "Player_06",
-  "value": 18
+  "value": 17
  },
  {
   "pos": 7,
   "uuid": "MHF_Steve",
   "name": "Player_07",
-  "value": 17
+  "value": 16
  },
  {
   "pos": 8,
   "uuid": "MHF_Alex",
   "name": "Player_08",
-  "value": 14
+  "value": 13
  },
  {
   "pos": 9,

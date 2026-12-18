@@ -26,7 +26,6 @@ export function statRow(s) {
   if (s.detailed) {
     if (s.playing != null) row.append(cell(s.playing, 'in matches'));
     if (s.queued != null) row.append(cell(s.queued, 'in queue'));
-    if (s.inRanked != null) row.append(cell(s.inRanked, 'in ranked'));
     if (typeof s.tps === 'number') row.append(cell(s.tps.toFixed(1), 'TPS', 'tps ' + tpsClass(s.tps)));
     const u = fmtUptime(s.uptimeSeconds);
     if (u) row.append(cell(u, 'uptime'));
@@ -57,3 +56,4 @@ export function headsRow(s, limit = 12) {
   return wrap;
 }
 export const updatedText = (s) => (s.detailed ? (s.updatedAt ? 'Updated ' + timeAgo(s.updatedAt) : '') : 'Live details unavailable');
+

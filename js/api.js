@@ -1,7 +1,7 @@
-﻿// Data layer: live status from mcsrvstat.us, everything else from the plugin's public gist.
+// Data layer: live status from mcsrvstat.us, everything else from the plugin's public gist.
 // Falls back to data/sample/*.json (flagged as preview) when unset or unreachable.
 import { CONFIG } from './config.js';
-import { mergeKit, mergeOverall, mergeMatches, mergePlayers } from './merge.js';
+import { mergeMatches, mergePlayers } from './merge.js';
 
 let preview = false;
 
@@ -36,10 +36,9 @@ export function asList(d) {
 /** gist file name -> plugin HTTP endpoint (docs/web-feed.md). null = gist only. */
 function endpoint(file) {
   let m;
-  if (file === 'status' || file === 'kits' || file === 'tiers') return '/' + file;
-  if ((m = /^ranked-(.+)$/.exec(file))) return `/ranked?kit=${m[1]}&limit=100`;
+  if (file === 'status' || file === 'kits') return '/' + file;
   if ((m = /^leaderboard-([a-z]+)-(.+)$/.exec(file))) return `/leaderboard?type=${m[1]}&kit=${m[2]}&limit=100`;
-  if ((m = /^matches-(ranked|unranked)$/.exec(file))) return `/matches?type=${m[1]}&limit=100`;
+  if (file === 'matches' || file === 'matches-unranked') return '/matches?type=unranked&limit=100';
   return null;
 }
 
@@ -90,7 +89,7 @@ export async function getStatus() {
 }
 /** Poll interval: 15 s for the direct plugin API / preview, 2 min for the gist mirror. */
 export const refreshMs = () => (feedBase() || !gistConfigured() ? 15000 : 120000);
-// ---- Region toggle (ranked / leaderboards / matches): NA = existing sources, others = that region's feed and/or gist only. ----
+// ---- Region toggle (leaderboards / matches): NA = existing sources, others = that region's feed and/or gist only. ----
 const REGION_KEY = 'ht3-region';
 const mainId = () => (regions().find((r) => r.id === 'main') || regions()[0] || { id: 'main' }).id;
 let curRegion = null;
@@ -124,7 +123,6 @@ async function loadOther(file, ms = 5000, regionId = currentRegion()) {
 }
 const loadR = (file, ms) => (isMainRegion() ? load(file, ms) : loadOther(file, ms));
 export const getKits = async () => asList(await loadR('kits'));
-export const getTiers = async () => asList(await load('tiers'));
 
 // ---- Cross-region data: main = existing path above; other CONFIG.REGIONS are read-only extras (4 s, failures ignored). ----
 /** Shared REGIONS parser (regions.js imports these): a feed base URL if usable from this page, else ''. */
@@ -164,37 +162,22 @@ async function fromAll(ep, mainFn) {
 }
 const sources = (r, pick) => [...(r.main != null ? [{ region: mainName(), data: r.main }] : []), ...r.ex].map((s) => ({ region: s.region, rows: pick(s.data) }));
 const memo = new Map();
-const cached = (key, fn) => { const h = memo.get(key); if (h && Date.now() - h.t < 8000) return h.p; const p = fn(); memo.set(key, { t: Date.now(), p }); p.catch(() => memo.delete(key)); return p; };
 
-export const getRanked = (kit = 'overall') => cached(currentRegion() + ':r:' + kit, () => rankedMerged(safe(kit || 'overall')));
-async function rankedMerged(kit) {
-  if (!isMainRegion()) return asList(await loadOther('ranked-' + kit));
-  const r = await fromAll(`/ranked?kit=${kit}&limit=100`, () => load('ranked-' + kit));
-  if (!r.ex.length) { if (r.main == null) throw r.mainErr; return asList(r.main); }   // main only: exactly the old behaviour
-  const src = sources(r, asList);
-  if (src.length < 2) return src[0].rows;
-  if (kit !== 'overall') return mergeKit(src);
-  let kits = [];
-  try { kits = await getKits(); } catch (e) { /* fall back to a max-of-overall merge */ }
-  const lists = (await Promise.all(kits.map((k) => getRanked(k.id).catch(() => null)))).filter(Boolean)
-    .map((rows) => rows.map((x) => (x && !x.region ? { ...x, region: mainName() } : x)));
-  return lists.length ? mergeOverall(src, lists) : mergeKit(src);
-}
-/** {Bronze:n,...,Champion:n} for the whole ladder of a kit, or null when the feed lacks it. */
+/** Leaderboard rows [{pos, name, uuid, value}] for a type (wins, kills, streak, winrate) and kit (or 'all'). */
 export const getLeaderboard = async (type = 'wins', kit = 'all') =>
   asList(await loadR(`leaderboard-${safe(type)}-${safe(kit || 'all')}`));
-/** Accepts both {winner,loser,...} and the documented {winners:[{name,uuid,delta}],losers:[...],seconds}. */
+/** Accepts both {winner,loser,...} and the documented {winners:[{name,uuid}],losers:[...],seconds}. Old ELO fields are ignored. */
 export function normMatch(m) {
   const w = m.winner ?? m.winners?.[0]?.name, l = m.loser ?? m.losers?.[0]?.name;
   const wf = m.winners?.[0] || {};
-  const d = m.delta ?? wf.delta;
   return { ...m, winner: w, loser: l, winnerUuid: m.winnerUuid ?? wf.uuid, loserUuid: m.loserUuid ?? m.losers?.[0]?.uuid,
-    duration: m.duration ?? m.seconds, delta: d != null ? d : (m.eloAfter != null && m.eloBefore != null && m.eloBefore >= 0 ? m.eloAfter - m.eloBefore : undefined) };
+    duration: m.duration ?? m.seconds };
 }
-export const getMatches = async (type = 'ranked') => {
-  const t = type === 'unranked' ? 'unranked' : 'ranked';
-  if (!isMainRegion()) return asList(await loadOther('matches-' + t)).map(normMatch);
-  const r = await fromAll(`/matches?type=${t}&limit=100`, () => load('matches-' + t));
+/** Gist file for recent matches: `matches`, with the old `matches-unranked` name as fallback. */
+const matchesFile = async (fn) => { try { return await fn('matches'); } catch (e) { return fn('matches-unranked'); } };
+export const getMatches = async () => {
+  if (!isMainRegion()) return asList(await matchesFile((f) => loadOther(f))).map(normMatch);
+  const r = await fromAll('/matches?type=unranked&limit=100', () => matchesFile((f) => load(f)));
   if (!r.ex.length) { if (r.main == null) throw r.mainErr; return asList(r.main).map(normMatch); }
   const src = sources(r, (d) => asList(d).map(normMatch));
   return src.length < 2 ? src[0].rows : mergeMatches(src);
@@ -202,13 +185,12 @@ export const getMatches = async (type = 'ranked') => {
 
 /** Matches from EVERY region (ignores the region toggle): parallel, dead regions skipped, deduped by match id, newest first.
  *  Rows from a non-main region carry region = its name (so the UI can chip them); main rows carry none. Throws only if all regions fail. */
-export async function getAllMatches(type = 'ranked') {
-  const t = type === 'unranked' ? 'unranked' : 'ranked';
+export async function getAllMatches() {
   const mi = Math.max(0, regions().findIndex((r) => r.id === 'main'));
   const list = regions().length ? regions() : [{ id: 'main', name: 'NA' }];
   const got = await Promise.all(list.map(async (r, i) => {
     try {
-      const d = i === mi ? await load('matches-' + t) : await loadOther('matches-' + t, 5000, r.id);
+      const d = await matchesFile((f) => (i === mi ? load(f) : loadOther(f, 5000, r.id)));
       return { first: i === mi, rows: asList(d).map(normMatch).map((m) => (i === mi ? m : { ...m, region: r.name })) };
     } catch (e) { return { err: e }; }
   }));
@@ -225,7 +207,6 @@ export async function getAllMatches(type = 'ranked') {
   }
   return out.sort((a, b) => tms(b.time) - tms(a.time));
 }
-
 /** Other regions' profile of one player: their feed first, then their own gist players.json. Never throws; a dead region is skipped. */
 async function playerFromOthers(name) {
   if (!configured()) return [];
@@ -270,5 +251,8 @@ async function getPlayerMain(name) {
   // Sample data only contains one profile: show it under the requested name.
   return preview && key !== String(p.name).toLowerCase() ? { ...p, name } : p;
 }
+
+
+
 
 

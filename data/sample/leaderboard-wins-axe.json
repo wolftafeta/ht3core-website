@@ -3,85 +3,85 @@
   "pos": 1,
   "uuid": "MHF_Steve",
   "name": "Player_01",
-  "value": 826
+  "value": 875
  },
  {
   "pos": 2,
   "uuid": "MHF_Alex",
   "name": "Player_02",
-  "value": 821
+  "value": 826
  },
  {
   "pos": 3,
   "uuid": "MHF_Steve",
   "name": "Player_03",
-  "value": 749
+  "value": 701
  },
  {
   "pos": 4,
   "uuid": "MHF_Alex",
   "name": "Player_04",
-  "value": 681
+  "value": 659
  },
  {
   "pos": 5,
   "uuid": "MHF_Steve",
   "name": "Player_05",
-  "value": 644
+  "value": 619
  },
  {
   "pos": 6,
   "uuid": "MHF_Alex",
   "name": "Player_06",
-  "value": 544
+  "value": 556
  },
  {
   "pos": 7,
   "uuid": "MHF_Steve",
   "name": "Player_07",
-  "value": 471
+  "value": 491
  },
  {
   "pos": 8,
   "uuid": "MHF_Alex",
   "name": "Player_08",
-  "value": 446
+  "value": 421
  },
  {
   "pos": 9,
   "uuid": "MHF_Steve",
   "name": "Player_09",
-  "value": 376
+  "value": 392
  },
  {
   "pos": 10,
   "uuid": "MHF_Alex",
   "name": "Player_10",
-  "value": 320
+  "value": 301
  },
  {
   "pos": 11,
   "uuid": "MHF_Steve",
   "name": "Player_11",
-  "value": 261
+  "value": 252
  },
  {
   "pos": 12,
   "uuid": "MHF_Alex",
   "name": "Player_12",
-  "value": 200
+  "value": 193
  },
  {
   "pos": 13,
   "uuid": "MHF_Steve",
   "name": "Player_13",
-  "value": 130
+  "value": 139
  },
  {
   "pos": 14,
   "uuid": "MHF_Alex",
   "name": "Player_14",
-  "value": 78
+  "value": 80
  },
  {
   "pos": 15,
@@ -93,30 +93,30 @@
   "pos": 16,
   "uuid": "MHF_Alex",
   "name": "Player_16",
-  "value": -45
+  "value": -42
  },
  {
   "pos": 17,
   "uuid": "MHF_Steve",
   "name": "Player_17",
-  "value": -105
+  "value": -102
  },
  {
   "pos": 18,
   "uuid": "MHF_Alex",
   "name": "Player_18",
-  "value": -164
+  "value": -159
  },
  {
   "pos": 19,
   "uuid": "MHF_Steve",
   "name": "Player_19",
-  "value": -216
+  "value": -220
  },
  {
   "pos": 20,
   "uuid": "MHF_Alex",
   "name": "Player_20",
-  "value": -287
+  "value": -280
  }
 ]

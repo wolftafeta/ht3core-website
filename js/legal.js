@@ -1,2 +1,2 @@
-﻿import { mountChrome } from './ui.js';
+import { mountChrome } from './ui.js';
 mountChrome('legal.html');

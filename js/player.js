@@ -1,6 +1,6 @@
 import { getPlayer, getKits } from './api.js';
-import { el, $, clear, body, tierBadge, mountChrome, syncPreview, empty, num, pct, fmtPlay, reveal, tabs, regionChip } from './ui.js';
-import { lineChart, donut, tierNameOf } from './chart.js';
+import { el, $, clear, body, mountChrome, syncPreview, empty, num, pct, fmtPlay, reveal, regionChip } from './ui.js';
+import { donut } from './chart.js';
 import { matchCard } from './matchcard.js';
 
 mountChrome('player.html');
@@ -24,44 +24,6 @@ const tierCol = (t) => {
   const f = LETTER_DIM[m[1].toUpperCase()];
   return '#' + TIER_HUE[m[2]].map((v) => Math.round(v * f).toString(16).padStart(2, '0')).join('');
 };
-function rankedCard(label, r) {
-  const placed = r && r.tier && !r.unranked;
-  // The Overall number is the SUM of the played kits' ELO; label it Combined so the big
-  // number next to a (average-based) tier badge reads as intended.
-  const unit = /overall/i.test(String(label)) ? ' Points ' : ' Points ';
-  const card = el('div', { class: 'card rv' + (r && r.champion ? ' champion' : '') }, el('div', { class: 'kitname' }, label));
-  if (!placed) {
-    // Fresh players start at 0 points: an unplayed kit shows 0, not an empty card.
-    card.append(el('span', { class: 'tier', style: '--c:#97A0B2' }, 'Unranked'), el('div', { class: 'elo' }, '0' + unit.trimEnd()));
-  } else {
-    card.append(tierBadge(r), el('div', { class: 'elo' }, num(r.points ?? r.elo) + unit, regionChip(r.region)));
-    if (r.pos) card.append(el('div', { class: 'muted' }, '#' + r.pos));
-  }
-  return card;
-}
-
-/**
- * ELO points for one kit, oldest first: [{y, t, delta}]. Uses p.eloHistory[kit] when the feed has it (array of
- * {t, elo} or plain numbers); otherwise rebuilt from the ranked matches in p.recent (eloBefore/eloAfter of this player).
- */
-function eloSeries(p, kit) {
-  const h = p.eloHistory?.[kit];
-  if (Array.isArray(h) && h.length) {
-    return h.map((x, i) => (typeof x === 'number' ? { y: x } : { y: x.elo ?? x.y, t: x.t ?? x.time, delta: x.delta ?? (i && x.elo != null ? x.elo - (h[i - 1].elo ?? h[i - 1]) : undefined) }));
-  }
-  const me = String(p.name).toLowerCase();
-  const reg = p.eloRegion?.[kit];   // cross-region profile: only the region with the higher ELO feeds the chart
-  const rows = (p.recent || []).filter((m) => m.kit === kit && (m.type || 'ranked') === 'ranked' && (!reg || !m.region || m.region === reg)).sort((a, b) => (a.time || 0) - (b.time || 0));
-  const out = [];
-  for (const m of rows) {
-    const side = [...(m.winners || []), ...(m.losers || [])].find((x) => String(x.name).toLowerCase() === me);
-    if (!side || side.eloBefore == null || side.eloAfter == null) continue;
-    if (!out.length) out.push({ y: side.eloBefore, t: m.time ? m.time - (m.seconds || 0) * 1000 : undefined });
-    out.push({ y: side.eloAfter, t: m.time, delta: side.eloAfter - side.eloBefore });
-  }
-  return out;
-}
-
 function modesOf(d) {
   if (!d || typeof d !== 'object') return [];
   const m = d.modes ?? d.gamemodes ?? d.tiers ?? d;
@@ -140,7 +102,7 @@ const date = (d) => { const t = new Date(d); return isNaN(t) ? '' : t.toLocaleDa
     const o = p.stats?.overall || {};
     const w = o.wins ?? 0, g = o.games ?? (w + (o.losses ?? 0));
     // Basic entry (known player, no match data): header + friendly empty state instead of zeroed stats.
-    const hasMatches = (o.games ?? 0) > 0 || (o.wins ?? 0) > 0 || Object.keys(p.stats?.perKit || {}).length > 0 || Object.keys(p.ranked?.perKit || {}).length > 0 || !!p.ranked?.overall || (p.recent || []).length > 0;
+    const hasMatches = (o.games ?? 0) > 0 || (o.wins ?? 0) > 0 || Object.keys(p.stats?.perKit || {}).length > 0 || (p.recent || []).length > 0;
     const noStats = !hasMatches;
     const pt = p.playtimeMinutes ? p.playtimeMinutes * 60 : p.playtime;
 
@@ -156,59 +118,11 @@ const date = (d) => { const t = new Date(d); return isNaN(t) ? '' : t.toLocaleDa
 
     if (noStats) { root.append(empty('No matches yet \u2014 stats appear after their first game.')); reveal(); return; }
 
-    // Ranked: every kit (kits without a ranked game show Unranked), plus overall.
-    const rkMap = p.ranked?.perKit || {};
-    const ids = kits.length ? kits.map((k) => k.id) : Object.keys(rkMap);
-    const cards = ids.map((id) => [kitName(id), rkMap[id]]);
-    if (p.ranked?.overall) cards.unshift(['Overall', p.ranked.overall]);
-    root.append(el('h2', {}, 'Ranked'));
-    root.append(cards.length ? el('div', { class: 'grid tiers' }, cards.map(([label, r]) => rankedCard(label, r))) : empty('No ranked data yet.'));
-
-    // ELO charts: per-kit history (feed field eloHistory, else rebuilt from recentMatches) + win/loss donut.
-    const series = {};
-    for (const id of ids) { const sr = eloSeries(p, id); if (sr.length > 1) series[id] = sr; }
-    const chartIds = Object.keys(series);
-    if (chartIds.length) {
-      const box = el('div', { class: 'rv' });
-      // Combined ELO: at every point in time, the sum of the latest ELO of each kit that has started by then.
-      const events = chartIds.flatMap((id) => series[id].filter((x) => x.t).map((x, j) => ({ id, t: x.t, y: x.y, delta: x.delta, note: kitName(id) + (x.delta == null ? ' started' : j === 1 ? ', first game' : '') }))).sort((a, b) => a.t - b.t);
-      const latest = {};
-      const combined = events.map((e) => { latest[e.id] = e.y; return { t: e.t, y: Object.values(latest).reduce((a, b) => a + b, 0), delta: e.delta, note: e.note }; });
-      const tile = (v, l) => el('div', { class: 'etile' }, el('b', {}, v), el('span', {}, l));
-      const draw = (id) => {
-        const all = id === 'overall';
-        const sr = all ? combined : series[id], r = rkMap[id] || {};
-        // Ranked record only: an ELO rise is a win, a fall a loss (exact for eloHistory; old data falls back to ranked recent matches).
-        const res = (all ? events.filter((e) => e.delta != null).map((e) => e.delta) : sr.slice(1).map((x, i) => x.y - sr[i].y)).filter((d) => d !== 0);
-        let w = 0, l = 0, run = 0, bestStreak = 0;
-        for (const d of res) { if (d > 0) { w++; run++; bestStreak = Math.max(bestStreak, run); } else { l++; run = 0; } }
-        // Explicit ranked fields from the plugin win when fully tracked (wins + losses = games); otherwise the derived values above.
-        const ex = all ? p.ranked?.overall : r;
-        if (ex && ex.wins != null && ex.losses != null && ex.wins + ex.losses === (ex.games ?? -1)) { w = ex.wins; l = ex.losses; bestStreak = ex.bestStreak ?? bestStreak; }
-        const none = w + l === 0;
-        const now = sr[sr.length - 1].y, peak = Math.max(...sr.map((x) => x.y), all ? 0 : r.peak ?? 0);
-        // Points tiles: feed points / pointsPeak first, then the history-derived values (older feeds).
-        const nn = (v) => (typeof v === 'number' && isFinite(v) ? v : undefined);
-        const curPts = nn(ex?.points) ?? now;
-        const peakPts = nn(ex?.pointsPeak) ?? Math.max(curPts, nn(ex?.points) != null ? 0 : peak);
-        const name = all ? 'Combined rating' : kitName(id) + ' rating';
-        box.querySelector('.elo-grid')?.remove();
-        box.append(el('div', { class: 'elo-grid' },
-          lineChart(sr, { title: name + ' over time', peak: all ? undefined : r.peak, tiers: !all,
-            desc: `Current ${num(now)}${all ? ' (sum of every kit)' : ' rating'}. Hover, tap or use the arrow keys to read a point.` }),
-          el('div', { class: 'elo-side' },
-            donut([{ label: 'Wins', value: w, colour: '#4CC38A' }, { label: 'Losses', value: l, colour: '#E5646E' }],
-              { title: 'Ranked wins and losses', big: none ? '\u2014' : pct(w, w + l), small: 'win rate' }),
-            el('div', { class: 'etiles' }, tile(num(curPts), all ? 'Combined Points' : 'Current Points'), tile(num(peakPts), 'Peak Points'),
-              tile(none ? '\u2014' : num(w + l), 'Ranked games'), all ? tile(none ? '\u2014' : num(bestStreak), 'Best ranked streak') : tile(tierNameOf(now), 'Tier')))));
-      };
-      root.append(el('h2', {}, 'Rating history'), box);
-      const tabItems = chartIds.map((id) => [id, kitName(id)]);
-      if (combined.length > 1) tabItems.unshift(['overall', 'Overall']);
-      box.append(tabs(tabItems, tabItems[0][0], draw));
-      draw(tabItems[0][0]);
-    }
-
+    // Overall wins and losses.
+    const l = o.losses ?? Math.max(0, g - w);
+    if (w + l > 0) root.append(el('h2', {}, 'Wins and losses'), el('div', { class: 'rv' },
+      donut([{ label: 'Wins', value: w, colour: '#4CC38A' }, { label: 'Losses', value: l, colour: '#E5646E' }],
+        { title: 'Wins and losses', big: pct(w, w + l), small: 'win rate' })));
     root.append(el('h2', {}, 'External tier lists'));
     const tiersBox = el('div', {});
     root.append(tiersBox);
@@ -247,12 +161,13 @@ const date = (d) => { const t = new Date(d); return isNaN(t) ? '' : t.toLocaleDa
           el('td', { class: 'num' }, num(s.losses)), el('td', { class: 'num' }, pct(s.wins, s.games ?? (s.wins ?? 0) + (s.losses ?? 0)))))))));
     }
     const cols = window.innerWidth >= 960 ? 3 : window.innerWidth >= 640 ? 2 : 1;
-    const rec = (p.recent || []).filter((m) => (m.type || 'ranked') === 'ranked').slice(0, cols * 3);
-    root.append(el('h2', {}, 'Recent ranked matches'));
-    root.append(rec.length ? el('div', { class: 'grid matches m3' }, rec.map((m) => matchCard(m, p.name))) : empty('No ranked games yet.'));
+    const rec = (p.recent || []).slice(0, cols * 3);
+    root.append(el('h2', {}, 'Recent matches'));
+    root.append(rec.length ? el('div', { class: 'grid matches m3' }, rec.map((m) => matchCard(m, p.name))) : empty('No matches yet.'));
     reveal();
   } catch (e) { clear(root).append(el('h1', { class: 'ph' }, name), empty("Couldn't load right now. Please try again in a minute.")); }
 })();
+
 
 
 

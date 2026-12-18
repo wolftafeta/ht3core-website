@@ -77,12 +77,6 @@ export function playerLink(name, cls) {
 /** Tiny gray region tag; null when the data is not cross-region (single source). */
 export const regionChip = (r) => (r ? el('span', { class: 'rgtag', title: r + ' region' }, r) : null);
 
-export function tierBadge(e) {
-  const t = el('span', { class: 'tier' + (e.champion ? ' champ' : ''), style: `--c:${/^#[0-9a-f]{3,8}$/i.test(e.colour) ? e.colour : '#55ffff'}` },
-    el('span', { class: 'sym', 'aria-hidden': 'true' }, e.symbol || '◆'), ' ', e.champion ? 'Champion' : (e.tier || '?'), (typeof e.division === 'number' ? ['', 'I', 'II', 'III'][e.division] : e.division) ? ' ' + (typeof e.division === 'number' ? ['', 'I', 'II', 'III'][e.division] : e.division) : '');
-  return t;
-}
-
 export function timeAgo(t) {
   const ms = typeof t === 'number' && t < 1e11 ? t * 1000 : new Date(t).getTime();
   if (!ms) return '';
@@ -124,7 +118,7 @@ export function storeButton(cls = '') {
     : el('span', { class: 'btn store soon ' + cls, 'aria-disabled': 'true' }, 'Store coming soon');
 }
 
-const PAGES = [['index.html', 'Home'], ['ranks.html', 'Info'], ['ranked.html', 'Ranked'], ['matches.html', 'Matches'], ['leaderboards.html', 'Leaderboards'], ['status.html', 'Status']];
+const PAGES = [['index.html', 'Home'], ['ranks.html', 'Info'], ['matches.html', 'Matches'], ['leaderboards.html', 'Leaderboards'], ['status.html', 'Status']];
 
 /** Builds nav + footer; call once per page. active = file name. */
 export function mountChrome(active) {
@@ -195,3 +189,4 @@ export function reveal() {
   const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.05 });
   document.querySelectorAll('.rv:not(.in)').forEach((n) => io.observe(n));
 }
+

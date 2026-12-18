@@ -3,7 +3,7 @@
   "pos": 1,
   "uuid": "MHF_Steve",
   "name": "Player_01",
-  "value": 28
+  "value": 29
  },
  {
   "pos": 2,
@@ -39,19 +39,19 @@
   "pos": 7,
   "uuid": "MHF_Steve",
   "name": "Player_07",
-  "value": 16
+  "value": 17
  },
  {
   "pos": 8,
   "uuid": "MHF_Alex",
   "name": "Player_08",
-  "value": 14
+  "value": 13
  },
  {
   "pos": 9,
   "uuid": "MHF_Steve",
   "name": "Player_09",
-  "value": 11
+  "value": 12
  },
  {
   "pos": 10,
